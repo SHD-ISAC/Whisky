@@ -1,0 +1,4 @@
+module BridgeplaySettings {
+    header "BridgeplaySettings.h"
+    export *
+}
