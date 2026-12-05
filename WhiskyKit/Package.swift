@@ -35,9 +35,10 @@ let package = Package(
         .package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.5.0")
     ],
     targets: [
+        .target(name: "BridgeplaySettings"),
         .target(
             name: "WhiskyKit",
-            dependencies: ["SemanticVersion"],
+            dependencies: ["SemanticVersion", "BridgeplaySettings"],
             resources: [
                 .process("Diagnostics/Resources/"),
                 .process("GameDatabase/Resources/"),

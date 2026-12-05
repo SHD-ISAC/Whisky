@@ -45,6 +45,7 @@ struct ProgramView: View {
                 }
             }
             Section("program.config", isExpanded: $configSectionExpanded) {
+                BridgeplayFrameGenerationToggle(program: program)
                 LocaleOverridePicker(
                     title: "locale.title",
                     value: $program.settings.localeOverride
@@ -182,6 +183,50 @@ struct ProgramView: View {
                 toast = result.toastData
             }
             programLoading = false
+        }
+    }
+}
+
+private struct BridgeplayFrameGenerationToggle: View {
+    @ObservedObject var program: Program
+    @State private var enabled = false
+    @State private var installed = false
+    @State private var failure: String?
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Toggle(isOn: Binding(get: { enabled }, set: setEnabled)) {
+                Text("Bridgeplay frame generation (2×)", tableName: "Bridgeplay")
+            }
+            .disabled(!installed && !enabled)
+            if let failure {
+                Text(verbatim: failure)
+                    .foregroundStyle(.red)
+            } else if installed {
+                Text("Applies the next time this executable starts, including from Steam.", tableName: "Bridgeplay")
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("Install the matching Bridgeplay graphics driver to enable this option.", tableName: "Bridgeplay")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .onAppear(perform: refresh)
+        .onChange(of: program.url) { refresh() }
+    }
+
+    private func refresh() {
+        installed = BridgeplayFrameGeneration.runtimeInstalled
+        enabled = BridgeplayFrameGeneration.isEnabled(for: program.url, in: program.bottle.url)
+        failure = nil
+    }
+
+    private func setEnabled(_ value: Bool) {
+        do {
+            try BridgeplayFrameGeneration.setEnabled(value, for: program.url, in: program.bottle.url)
+            enabled = value
+            failure = nil
+        } catch {
+            failure = error.localizedDescription
         }
     }
 }

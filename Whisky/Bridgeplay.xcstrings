@@ -1,0 +1,54 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Bridgeplay frame generation (2×)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bridgeplay frame generation (2×)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bridgeplay 帧生成（2×）"
+          }
+        }
+      }
+    },
+    "Applies the next time this executable starts, including from Steam.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies the next time this executable starts, including from Steam."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下次启动此程序时生效，也适用于从 Steam 启动的游戏。"
+          }
+        }
+      }
+    },
+    "Install the matching Bridgeplay graphics driver to enable this option.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install the matching Bridgeplay graphics driver to enable this option."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装匹配的 Bridgeplay 图形驱动后即可启用。"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
