@@ -40,7 +40,7 @@ done
 [[ -f winemac.so ]] || die 'Missing winemac.so.'
 current=$(sha winemac.so)
 [[ "$current" == "$stock" || "$current" == "$patched" ]] ||
-    die "Unknown winemac.so SHA-256 ($current). Expected WhiskyWine 4.8.7 or this exact build. No files changed."
+    die "Unknown winemac.so SHA-256 ($current). Expected WhiskyWine 4.8.11 or this exact build. No files changed."
 [[ ! -e "$backup" || "$(sha "$backup")" == "$stock" ]] || die 'Backup checksum mismatch.'
 [[ ! -e "$receipt" || "$(cat "$receipt")" == "$patched" ]] || die 'Different driver receipt. Use its original installer.'
 [[ ! -e "$module" ]] || cmp -s "$module" "$pkg/$module" || die 'Different Bridgeplay module. Restore with its original installer.'

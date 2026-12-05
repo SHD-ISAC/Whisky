@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Build against clean, pinned checkouts and the verified stock 4.8.7 archive.
+# Build against clean, pinned checkouts and the verified stock 4.8.11 archive.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 wine=$(cd "${1:?winecx checkout}" && pwd)
@@ -12,7 +12,7 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 wine_rev=9f3f6447844add700bc0dde650e4f398fd5f69ab
 bridge_rev=b88a8edb2967fa67de16ae33aed2a3ec8dd0df1f
-stock_sha=c0255fda329db7feaf5e6bf1bca4a80236a2f12cd8a48f470517c4162114c372
+stock_sha=3eaf9e3679942b614ad7360ee99edbdb4fd4e053653d1adefa680b3d4307b852
 test "$(git -C "$wine" rev-parse HEAD)" = "$wine_rev"
 test "$(git -C "$bridge" rev-parse HEAD)" = "$bridge_rev"
 test "$(shasum -a 256 "$archive" | cut -d' ' -f1)" = "$stock_sha"
@@ -86,6 +86,7 @@ done
 nm -gU "$out/$module" | grep -q ' _whisky_bridgeplay_start$'
 nm -gU "$out/winemac.so" | grep '__wine_unix_call_funcs' >/dev/null
 shasum -a 256 "$stock/winemac.so" | cut -d' ' -f1 > "$out/stock-driver.sha256"
+printf 'WhiskyWine 4.8.11 stock winemac.so SHA-256: %s\n' "$(cat "$out/stock-driver.sha256")"
 (cd "$out" && shasum -a 256 winemac.so "$module" > SHA256SUMS)
 cp "$root/scripts/bridgeplay/runtime.sh" "$out/"
 cp "$root/scripts/bridgeplay/README.md" "$out/"
@@ -101,3 +102,10 @@ codesign --force --sign - "$out/game"
 codesign --verify "$out/game"
 (cd "$out" && shasum -a 256 game > game.sha256)
 cp "$root/scripts/bridgeplay/game.sh" "$out/"
+
+# A standalone, locally signed preview. It neither loads Wine nor modifies a runtime.
+xcrun clang -arch x86_64 -mmacosx-version-min=15.0 -O2 -fobjc-arc \
+    -framework Metal -framework AppKit -framework Foundation -framework QuartzCore \
+    "$root/scripts/bridgeplay/metal-test.m" -o "$out/preview"
+codesign --force --sign - "$out/preview"
+codesign --verify "$out/preview"

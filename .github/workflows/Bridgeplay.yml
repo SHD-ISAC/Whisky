@@ -36,7 +36,7 @@ jobs:
           checkout winecx dappermint/winecx 9f3f6447844add700bc0dde650e4f398fd5f69ab
           checkout bridgeplay raymondchins/Bridgeplay b88a8edb2967fa67de16ae33aed2a3ec8dd0df1f
           curl --retry 3 -fsSL -o Libraries.tar.gz \
-            https://github.com/frankea/Whisky/releases/download/v4.8.7/Libraries.tar.gz
+            https://github.com/frankea/Whisky/releases/download/v4.8.11/Libraries.tar.gz
       - name: Set up build tools on the runner
         run: |
           brew install -q bison mingw-w64
@@ -45,19 +45,11 @@ jobs:
         run: |
           bash scripts/bridgeplay/build.sh "$RUNNER_TEMP/winecx" "$RUNNER_TEMP/bridgeplay" \
             "$RUNNER_TEMP/Libraries.tar.gz" "$RUNNER_TEMP/Whisky-Bridgeplay"
-      - name: Test game selection, restoration and a running Windows launcher
-        run: |
-          bash scripts/bridgeplay/test-wine.sh "$RUNNER_TEMP/Whisky-Bridgeplay" "$RUNNER_TEMP/Libraries.tar.gz"
       - name: Exercise the shipping module on a synthetic Metal layer
         timeout-minutes: 3
         run: |
-          xcrun clang -arch x86_64 -mmacosx-version-min=15.0 -O2 \
-            -framework Metal -framework AppKit -framework Foundation -framework QuartzCore -framework CoreGraphics \
-            -I"$RUNNER_TEMP/bridgeplay/overlay-shim/tests" scripts/bridgeplay/metal-test.m \
-            -o "$RUNNER_TEMP/metal-test"
           status=0
-          NOTPROTON_FRAMEGEN_REFRESH_HZ=60 "$RUNNER_TEMP/metal-test" \
-            "$RUNNER_TEMP/Whisky-Bridgeplay/whisky-bridgeplay-0.7.74.dylib" > "$RUNNER_TEMP/metal.log" 2>&1 || status=$?
+          "$RUNNER_TEMP/Whisky-Bridgeplay/preview" > "$RUNNER_TEMP/metal.log" 2>&1 || status=$?
           cat "$RUNNER_TEMP/metal.log"
           if [ "$status" = 77 ]; then
             echo "::notice::Skipped interpolation test because this runner has no Metal device."
@@ -65,7 +57,14 @@ jobs:
             exit 0
           fi
           test "$status" = 0
+          grep -F 'Reference without FG:' "$RUNNER_TEMP/metal.log" >> "$GITHUB_STEP_SUMMARY"
           grep -E 'framegen stats: .*generated=[1-9]' "$RUNNER_TEMP/metal.log" >> "$GITHUB_STEP_SUMMARY"
+          if ! grep -Eq 'framegen stats: .*generated=[1-9].*presented=[1-9]' "$RUNNER_TEMP/metal.log"; then
+            echo 'Generated frames, but no confirmed display timestamps. Verify on hardware.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Test game selection, restoration and a running Windows launcher
+        run: |
+          bash scripts/bridgeplay/test-wine.sh "$RUNNER_TEMP/Whisky-Bridgeplay" "$RUNNER_TEMP/Libraries.tar.gz"
       - name: Package driver and corresponding sources
         run: |
           out="$RUNNER_TEMP/Whisky-Bridgeplay"

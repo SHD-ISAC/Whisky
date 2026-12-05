@@ -1,10 +1,19 @@
 # 在 Whisky 里按游戏启用 Bridgeplay 2× 插帧
 
-这是实验性移植，适用于 Apple 芯片的 Mac、frankea/Whisky 的 WhiskyWine 4.8.7 和使用 Metal 呈现画面的游戏。只接入了 Bridgeplay 的进程内光流插帧，默认关闭。保留原版 Whisky 和 Windows Steam 也能用。无需安装 Bridgeplay、授权录屏、修改 Steam.app 或重新导入 GPTK。
+这是实验性移植，基于 frankea/Whisky 3.10.5 和 WhiskyWine 4.8.11，适用于 Apple 芯片的 Mac 和使用 Metal 呈现画面的游戏。只接入了 Bridgeplay 的进程内光流插帧，默认关闭。保留原版 Whisky 和 Windows Steam 也能用。无需安装完整的 Bridgeplay、授权录屏、修改 Steam.app 或重新导入 GPTK。
 
 ## 安装与使用
 
 1. 从 [Whisky with Bridgeplay 的成功构建](https://github.com/SHD-ISAC/Whisky/actions/workflows/Bridgeplay.yml) 下载 **Whisky-Bridgeplay**。解压后保留整个目录，以下命令假定它位于下载文件夹。此包采用本地签名，未经 Apple 公证。
+
+   想先验证插帧，可以运行下面的预览。它会在一个小窗口中先播放原始动画，然后启用 2×，最后输出未开启插帧时的呈现计数。此步骤不修改 Whisky、驱动或游戏。
+
+   ```sh
+   "$HOME/Downloads/Whisky-Bridgeplay/preview"
+   ```
+
+   如果预览中 `generated` 大于零，但 `presented` 始终为零，尚不能确认插帧已显示。对照末行 `Reference without FG`，检查原始动画是否有呈现时间戳。
+
 2. 保存进度并退出所有 Whisky 容器里的程序和 Whisky。执行下面的命令。安装器核对原驱动的 SHA-256，备份后替换共享运行时的 winemac.so，并添加配套模块。所有使用该运行时的容器都会加载新版驱动。只有主动启用的游戏会加载插帧模块。
 
 ```sh
@@ -46,7 +55,7 @@ cd "$HOME/Downloads/Whisky-Bridgeplay"
 /bin/bash runtime.sh restore
 ```
 
-此命令保留每个容器 .whisky-bridgeplay-2x 中的游戏偏好。重新安装后这些偏好会再次生效。升级 WhiskyWine 或更换测试包之前，建议先还原。安装器拒绝覆盖无法识别的文件。测试包只接受与 4.8.7 完全一致的原版 winemac.so。
+此命令保留每个容器 .whisky-bridgeplay-2x 中的游戏偏好。重新安装后这些偏好会再次生效。升级 WhiskyWine 或更换测试包之前，建议先还原。安装器拒绝覆盖无法识别的文件。测试包只接受与 4.8.11 完全一致的原版 winemac.so。
 
 ## 源码与验证范围
 
