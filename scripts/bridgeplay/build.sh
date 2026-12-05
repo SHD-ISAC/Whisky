@@ -62,7 +62,8 @@ export CFLAGS='-O3 -Wno-error=implicit-function-declaration'
 # ntdll and win32u also detects imports absent from the supported stock runtime.
 (
     cd "$stage/build"
-    arch -x86_64 /bin/bash ../wine/configure --enable-archs=i386,x86_64 --disable-tests \
+    # Target Rosetta while allowing the shell and compiler to run natively.
+    ../wine/configure --build="x86_64-apple-darwin$(uname -r)" --enable-archs=i386,x86_64 --disable-tests \
         --without-x --without-wayland --without-freetype --without-gstreamer --without-ffmpeg \
         --without-oss --without-alsa --without-pulse --without-sane --without-usb \
         --without-v4l2 --without-pcap --without-capi --without-opencl --without-cups
@@ -80,7 +81,7 @@ export CFLAGS='-O3 -Wno-error=implicit-function-declaration'
 for file in "$out/winemac.so" "$out/$module"; do
     codesign --force --sign - "$file"
     codesign --verify "$file"
-    lipo -verify_arch x86_64 "$file"
+    lipo "$file" -verify_arch x86_64
 done
 nm -gU "$out/$module" | grep -q ' _whisky_bridgeplay_start$'
 nm -gU "$out/winemac.so" | grep '__wine_unix_call_funcs' >/dev/null

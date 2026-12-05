@@ -203,7 +203,7 @@ private struct BridgeplayFrameGenerationToggle: View {
                 Text(verbatim: failure)
                     .foregroundStyle(.red)
             } else if installed {
-                Text("Applies the next time this executable starts, including from Steam.", tableName: "Bridgeplay")
+                Text("Disable other frame generation and relaunch this game, also in Steam.", tableName: "Bridgeplay")
                     .foregroundStyle(.secondary)
             } else {
                 Text("Install the matching Bridgeplay graphics driver to enable this option.", tableName: "Bridgeplay")

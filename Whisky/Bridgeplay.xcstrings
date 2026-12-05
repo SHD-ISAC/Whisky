@@ -17,18 +17,18 @@
         }
       }
     },
-    "Applies the next time this executable starts, including from Steam.": {
+    "Disable other frame generation and relaunch this game, also in Steam.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Applies the next time this executable starts, including from Steam."
+            "value": "Disable other frame generation and relaunch this game, also in Steam."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "下次启动此程序时生效，也适用于从 Steam 启动的游戏。"
+            "value": "请关闭容器和游戏中的其他帧生成。重新启动游戏即可生效，也适用于 Steam。"
           }
         }
       }

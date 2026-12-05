@@ -18,6 +18,8 @@ cd "$HOME/Downloads/Whisky-Bridgeplay"
 /bin/bash game.sh on
 ```
 
+如果游戏安装在隐藏的资源库里，可以在 Whisky 打开容器的 C 盘，找到游戏文件后把它拖进选择窗口。也可以按 ⇧⌘G 输入完整路径。运行 `/bin/bash game.sh check` 可查看该游戏的开关状态。
+
 也可使用同一次构建的 **Whisky-Test-App**，在「程序 → 游戏 .exe → 配置」打开「Bridgeplay 帧生成（2×）」。测试版与原版共用容器、运行时和首选项，请分开运行。不要为 Steam.exe 或启动器打开开关。
 
 4. 在容器和游戏中关闭其他帧生成，DLSS 超分辨率可以保留。先测试离线单人游戏。正常从 Windows Steam 点「开始游戏」即可。每次修改开关只需重启游戏。将游戏移到另一个目录后，请重新选择。
@@ -51,4 +53,4 @@ cd "$HOME/Downloads/Whisky-Bridgeplay"
 - [Whisky](https://github.com/SHD-ISAC/Whisky)，GPL。构建内的 src/Whisky.txt 标明准确提交。src 内有源代码补丁、构建脚本、共用的游戏选择逻辑和测试。
 - [Bridgeplay 0.7.74](https://github.com/raymondchins/Bridgeplay/tree/b88a8edb2967fa67de16ae33aed2a3ec8dd0df1f)，源自 NotProton，GPL。framegen.patch 将 overlay-shim 改为显式启动，保留 Metal 呈现路径和光流 2×。不启用完整 Steam 集成。随包提供原项目的许可与声明。
 - [WineCX 11.19](https://github.com/dappermint/winecx/tree/9f3f6447844add700bc0dde650e4f398fd5f69ab)，LGPL-2.1-or-later。wine-driver.patch 在 Mac 图形驱动初始化时把当前 Windows 进程路径映射到容器中的实际文件，再检查该游戏是否启用。
-- [构建流程](https://github.com/SHD-ISAC/Whisky/blob/feat/bridgeplay-frame-generation/.github/workflows/Bridgeplay.yml) 使用 macOS、Xcode、bison 和 mingw-w64。运行成品无需安装这些构建工具。自动测试覆盖路径隔离、安装和还原、启动器运行期间改变子程序的设置。Windows 窗口测试不覆盖 Steam、GPTK 或实际 GPU 插帧。
+- [构建流程](https://github.com/SHD-ISAC/Whisky/blob/feat/bridgeplay-frame-generation/.github/workflows/Bridgeplay.yml) 使用 macOS、Xcode、bison 和 mingw-w64。运行成品无需安装这些构建工具。自动测试覆盖路径隔离、安装和还原、启动器运行期间改变子程序的设置。有 Metal 设备时还会用离屏图层测试生成帧。这些测试未覆盖 Steam、GPTK、实际游戏和屏幕显示效果。
