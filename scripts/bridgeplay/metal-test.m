@@ -15,10 +15,10 @@ static atomic_int originalShown, originalDropped;
 static NSString *const source =
     @"#include <metal_stdlib>\n"
     "using namespace metal;\n"
-    "vertex float4 quad(uint n [[vertex_id]]) {\n"
+    "vertex float4 preview_vertex(uint n [[vertex_id]]) {\n"
     "    return float4(n == 1 ? 3 : -1, n == 2 ? 3 : -1, 0, 1);\n"
     "}\n"
-    "fragment float4 scene(float4 pos [[position]], constant float &t [[buffer(0)]]) {\n"
+    "fragment float4 preview_fragment(float4 pos [[position]], constant float &t [[buffer(0)]]) {\n"
     "    float2 p = pos.xy - float2(240,120);\n"
     "    float2 local = p - float2(178*sin(t*1.8),20*cos(t*1.8));\n"
     "    float3 bg = float3(.045,.09,.16);\n"
@@ -95,8 +95,8 @@ int main(void)
         id<MTLLibrary> library = [device newLibraryWithSource:source options:nil error:&error];
         if (!library) { NSLog(@"%@", error); return 1; }
         MTLRenderPipelineDescriptor *desc = [MTLRenderPipelineDescriptor new];
-        desc.vertexFunction = [library newFunctionWithName:@"quad"];
-        desc.fragmentFunction = [library newFunctionWithName:@"scene"];
+        desc.vertexFunction = [library newFunctionWithName:@"preview_vertex"];
+        desc.fragmentFunction = [library newFunctionWithName:@"preview_fragment"];
         desc.colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm;
         id<MTLRenderPipelineState> pipeline = [device newRenderPipelineStateWithDescriptor:desc error:&error];
         if (!pipeline) { NSLog(@"%@", error); return 1; }
