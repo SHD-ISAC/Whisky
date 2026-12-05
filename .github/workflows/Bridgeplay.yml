@@ -52,11 +52,11 @@ jobs:
         timeout-minutes: 3
         run: |
           xcrun clang -arch x86_64 -mmacosx-version-min=15.0 -O2 \
-            -framework Metal -framework Foundation -framework QuartzCore -framework CoreGraphics \
+            -framework Metal -framework AppKit -framework Foundation -framework QuartzCore -framework CoreGraphics \
             -I"$RUNNER_TEMP/bridgeplay/overlay-shim/tests" scripts/bridgeplay/metal-test.m \
             -o "$RUNNER_TEMP/metal-test"
           status=0
-          NOTPROTON_FRAMEGEN_REFRESH_HZ=120 "$RUNNER_TEMP/metal-test" \
+          NOTPROTON_FRAMEGEN_REFRESH_HZ=60 "$RUNNER_TEMP/metal-test" \
             "$RUNNER_TEMP/Whisky-Bridgeplay/whisky-bridgeplay-0.7.74.dylib" > "$RUNNER_TEMP/metal.log" 2>&1 || status=$?
           cat "$RUNNER_TEMP/metal.log"
           if [ "$status" = 77 ]; then

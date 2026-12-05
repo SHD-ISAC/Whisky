@@ -195,7 +195,7 @@ private struct BridgeplayFrameGenerationToggle: View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            Toggle(isOn: Binding(get: { enabled }, set: setEnabled)) {
+            Toggle(isOn: selection) {
                 Text("Bridgeplay frame generation (2×)", tableName: "Bridgeplay")
             }
             .disabled(!installed && !enabled)
@@ -210,7 +210,7 @@ private struct BridgeplayFrameGenerationToggle: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .onAppear(perform: refresh)
+        .onAppear { refresh() }
         .onChange(of: program.url) { refresh() }
     }
 
@@ -220,13 +220,18 @@ private struct BridgeplayFrameGenerationToggle: View {
         failure = nil
     }
 
-    private func setEnabled(_ value: Bool) {
-        do {
-            try BridgeplayFrameGeneration.setEnabled(value, for: program.url, in: program.bottle.url)
-            enabled = value
-            failure = nil
-        } catch {
-            failure = error.localizedDescription
-        }
+    private var selection: Binding<Bool> {
+        Binding(
+            get: { enabled },
+            set: { value in
+                do {
+                    try BridgeplayFrameGeneration.setEnabled(value, for: program.url, in: program.bottle.url)
+                    enabled = value
+                    failure = nil
+                } catch {
+                    failure = error.localizedDescription
+                }
+            }
+        )
     }
 }
