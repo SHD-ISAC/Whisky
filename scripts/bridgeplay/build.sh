@@ -51,6 +51,15 @@ if otool -l "$out/$module" | grep 'sectname __interpose' >/dev/null; then
     echo 'unexpected process-wide interpose section in graphics module' >&2
     exit 1
 fi
+# Bind the lazy loader and the recovery script to the final, signed bytes.
+codesign --force --sign - "$out/$module"
+module_sha=$(shasum -a 256 < "$out/$module" | cut -d' ' -f1)
+{
+    printf '#define WHISKY_MODULE_NAME "%s"\n' "$module"
+    printf '#define WHISKY_MODULE_SHA256 "%s"\n' "$module_sha"
+    printf '#define WHISKY_MODULE_SIZE %s\n' "$(stat -f %z "$out/$module")"
+    cat "$root/scripts/bridgeplay/driver-module.h"
+} > "$driver/whisky_bridgeplay_module.h"
 
 export MACOSX_DEPLOYMENT_TARGET=15.0
 export ac_cv_func_pipe2=no
@@ -78,8 +87,8 @@ export CFLAGS='-O3 -Wno-error=implicit-function-declaration'
         -framework AppKit -framework Carbon -framework CoreVideo -framework Foundation \
         -framework IOKit -framework Metal -framework OpenGL -framework QuartzCore -framework Security
 )
+codesign --force --sign - "$out/winemac.so"
 for file in "$out/winemac.so" "$out/$module"; do
-    codesign --force --sign - "$file"
     codesign --verify "$file"
     lipo "$file" -verify_arch x86_64
 done
@@ -88,7 +97,10 @@ nm -gU "$out/winemac.so" | grep '__wine_unix_call_funcs' >/dev/null
 shasum -a 256 "$stock/winemac.so" | cut -d' ' -f1 > "$out/stock-driver.sha256"
 printf 'WhiskyWine 4.8.11 stock winemac.so SHA-256: %s\n' "$(cat "$out/stock-driver.sha256")"
 (cd "$out" && shasum -a 256 winemac.so "$module" > SHA256SUMS)
-cp "$root/scripts/bridgeplay/runtime.sh" "$out/"
+driver_sha=$(shasum -a 256 < "$out/winemac.so" | cut -d' ' -f1)
+sed -e "s/@DRIVER_SHA256@/$driver_sha/g" -e "s/@MODULE_SHA256@/$module_sha/g" \
+    "$root/scripts/bridgeplay/runtime.sh" > "$out/runtime.sh"
+chmod +x "$out/runtime.sh"
 cp "$root/scripts/bridgeplay/README.md" "$out/"
 cp "$stage/wine/COPYING.LIB" "$out/Wine-LICENSE.txt"
 cp "$stage/bridge/LICENSE" "$out/Bridgeplay-LICENSE.txt"

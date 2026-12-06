@@ -1,6 +1,22 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Bridgeplay files failed verification. Check runtime.sh status.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bridgeplay files failed verification. Check runtime.sh status."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bridgeplay 文件未通过校验。请运行 runtime.sh status 检查安装状态。"
+          }
+        }
+      }
+    },
     "Bridgeplay frame generation (2×)": {
       "localizations": {
         "en": {

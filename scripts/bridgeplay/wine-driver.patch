@@ -9,7 +9,7 @@ index b62fc07..e7e0f5e 100644
 +	whisky_bridgeplay_settings.c \
  	winemac.rc
 diff --git a/dlls/winemac.drv/macdrv_main.c b/dlls/winemac.drv/macdrv_main.c
-index 57aac27..751cb32 100644
+index 57aac27..b4e6dd2 100644
 --- a/dlls/winemac.drv/macdrv_main.c
 +++ b/dlls/winemac.drv/macdrv_main.c
 @@ -26,6 +26,9 @@
@@ -18,11 +18,11 @@ index 57aac27..751cb32 100644
  #include "macdrv.h"
 +#include "wine/unixlib.h"
 +#include "BridgeplaySettings.h"
-+#include <dlfcn.h>
++#include "whisky_bridgeplay_module.h"
  
  #include <Security/AuthSession.h>
  #include <IOKit/pwr_mgt/IOPMLib.h>
-@@ -426,6 +429,44 @@ static void load_strings(struct localized_string *str)
+@@ -426,6 +429,50 @@ static void load_strings(struct localized_string *str)
  }
  
  
@@ -33,6 +33,7 @@ index 57aac27..751cb32 100644
 +{
 +    const char *prefix = getenv("WINEPREFIX");
 +    char *image = NULL;
++    char path[PATH_MAX];
 +    void *module;
 +    void (*start)(void);
 +    BOOL enabled;
@@ -48,7 +49,12 @@ index 57aac27..751cb32 100644
 +    free(image);
 +    if (!enabled) return;
 +
-+    module = dlopen("@loader_path/whisky-bridgeplay-0.7.74.dylib", RTLD_NOW | RTLD_LOCAL);
++    if (!whisky_bridgeplay_module_path(path))
++    {
++        WARN("Bridgeplay module failed verification. Skipping frame generation.\n");
++        return;
++    }
++    module = dlopen(path, RTLD_NOW | RTLD_LOCAL);
 +    if (!module)
 +    {
 +        WARN("Bridgeplay graphics module unavailable: %s\n", dlerror());
@@ -67,7 +73,7 @@ index 57aac27..751cb32 100644
  /***********************************************************************
   *              macdrv_init
   */
-@@ -457,6 +498,7 @@ static NTSTATUS macdrv_init(void *arg)
+@@ -457,6 +504,7 @@ static NTSTATUS macdrv_init(void *arg)
          return STATUS_UNSUCCESSFUL;
      }
  

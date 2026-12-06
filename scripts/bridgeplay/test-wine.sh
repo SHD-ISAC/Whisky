@@ -44,4 +44,27 @@ for toggle in on off; do
         exit 1
     fi
 done
+# Even with the preference still on, reject a changed module before dlopen.
+# Replace the inode instead of editing a mapped, signed image in place.
+dir="$libs/Wine/lib/wine/x86_64-unix"
+module="$dir/whisky-bridgeplay-0.7.74.dylib"
+bash "$pkg/game.sh" on "$drive/child.exe"
+cp "$module" changed.dylib
+printf '\0' | dd of=changed.dylib bs=1 count=1 conv=notrunc
+if cmp -s "$module" changed.dylib; then exit 1; fi
+mv -f changed.dylib "$module"
+WINEDEBUG=-all,warn+macdrv "$wine" 'C:\child.exe' > test.log 2>&1 || { cat test.log; exit 1; }
+cat test.log
+grep -Fq 'Bridgeplay module failed verification' test.log
+grep -Fq 'Child window OK' test.log
+if grep -F 'framegen: enabled' test.log; then exit 1; fi
+"$libs/Wine/bin/wineserver" -k || true
+"$libs/Wine/bin/wineserver" -w
+cp "$dir/.whisky-bridgeplay-stock.so" "$tmp/original"
+bash "$dir/.whisky-bridgeplay-runtime.sh" restore
+cmp "$dir/winemac.so" "$tmp/original"
+"$wine" 'C:\child.exe' > test.log 2>&1 || { cat test.log; exit 1; }
+grep -Fq 'Child window OK' test.log
+if grep -F 'framegen: enabled' test.log; then exit 1; fi
+echo 'Windows child opened its window with the damaged module skipped and again after restore.'
 "$libs/Wine/bin/wineserver" -k || true

@@ -189,8 +189,9 @@ struct ProgramView: View {
 
 private struct BridgeplayFrameGenerationToggle: View {
     @ObservedObject var program: Program
+    @Environment(\.scenePhase) private var scenePhase
     @State private var enabled = false
-    @State private var installed = false
+    @State private var runtime = BridgeplayFrameGeneration.RuntimeState.missing
     @State private var failure: String?
 
     var body: some View {
@@ -198,13 +199,16 @@ private struct BridgeplayFrameGenerationToggle: View {
             Toggle(isOn: selection) {
                 Text("Bridgeplay frame generation (2×)", tableName: "Bridgeplay")
             }
-            .disabled(!installed && !enabled)
+            .disabled(runtime != .ready && !enabled)
             if let failure {
                 Text(verbatim: failure)
                     .foregroundStyle(.red)
-            } else if installed {
+            } else if runtime == .ready {
                 Text("Disable other frame generation and relaunch this game, also in Steam.", tableName: "Bridgeplay")
                     .foregroundStyle(.secondary)
+            } else if runtime == .unverified {
+                Text("Bridgeplay files failed verification. Check runtime.sh status.", tableName: "Bridgeplay")
+                    .foregroundStyle(.orange)
             } else {
                 Text("Install the matching Bridgeplay graphics driver to enable this option.", tableName: "Bridgeplay")
                     .foregroundStyle(.secondary)
@@ -212,10 +216,13 @@ private struct BridgeplayFrameGenerationToggle: View {
         }
         .onAppear { refresh() }
         .onChange(of: program.url) { refresh() }
+        .onChange(of: scenePhase) {
+            if scenePhase == .active { refresh() }
+        }
     }
 
     private func refresh() {
-        installed = BridgeplayFrameGeneration.runtimeInstalled
+        runtime = BridgeplayFrameGeneration.runtimeState
         enabled = BridgeplayFrameGeneration.isEnabled(for: program.url, in: program.bottle.url)
         failure = nil
     }
@@ -224,6 +231,8 @@ private struct BridgeplayFrameGenerationToggle: View {
         Binding(
             get: { enabled },
             set: { value in
+                runtime = BridgeplayFrameGeneration.runtimeState
+                guard !value || runtime == .ready else { return }
                 do {
                     try BridgeplayFrameGeneration.setEnabled(value, for: program.url, in: program.bottle.url)
                     enabled = value
