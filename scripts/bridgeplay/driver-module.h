@@ -9,8 +9,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-/* Check the sibling of this driver even when the preference was saved before
- * the module was damaged. This runs only once, for opted-in processes. */
+/* Locate and check the module beside the driver or preview before loading it.
+ * In Wine this runs only for opted-in processes, once at driver startup. */
 static bool whisky_bridgeplay_module_path(char path[PATH_MAX])
 {
     static const char hex[] = "0123456789abcdef";

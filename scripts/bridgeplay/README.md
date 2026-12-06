@@ -4,7 +4,7 @@
 
 ## 安装与使用
 
-1. 从 [Whisky with Bridgeplay 的最新成功构建](https://github.com/SHD-ISAC/Whisky/actions/workflows/Bridgeplay.yml) 下载 **Whisky-Bridgeplay**。完整解压到下载文件夹。此包采用本地签名，未经 Apple 公证。
+1. 从 [PR #5](https://github.com/SHD-ISAC/Whisky/pull/5) 说明中下载已通过还原测试的 **Whisky-Bridgeplay**。完整解压到下载文件夹。此包采用本地签名，未经 Apple 公证。请勿安装旧构建 `850b6ca`。如果已经安装，直接按下文还原。
 
    想先验证插帧，可以运行下面的预览。它会在一个小窗口中先播放原始动画，然后启用 2×，最后输出未开启插帧时的呈现计数。此步骤不修改 Whisky、驱动或游戏。
 
@@ -55,10 +55,12 @@ cd "$HOME/Downloads/Whisky-Bridgeplay"
 /bin/bash "$HOME/Library/Application Support/com.franke.Whisky/Libraries/Wine/lib/wine/x86_64-unix/.whisky-bridgeplay-runtime.sh" restore
 ```
 
-也可以运行安装时那个构建的 `runtime.sh`。**已装 PR #5 旧构建 `850b6ca`** 的用户请下载新版包，直接运行下面的还原命令，无需先安装。新版明确识别该旧包的驱动。还原时无需旧包、完整的插帧模块或安装记录。
+也可以运行安装时那个构建的 `runtime.sh restore`。
+
+**已装旧构建 `850b6ca`** 时，打开[独立还原脚本](https://github.com/SHD-ISAC/Whisky/blob/8d90392b65f80b3edfeab8da9ddca5219d480170/scripts/bridgeplay/runtime.sh)，点击 **Download raw file** 保存为 `~/Downloads/runtime.sh`，再执行下面的命令。脚本可直接识别这版旧驱动，无需下载新包、重新安装或保留旧包。请确认命令指向刚下载的文件。
 
 ```sh
-/bin/bash "$HOME/Downloads/Whisky-Bridgeplay/runtime.sh" restore
+/bin/bash "$HOME/Downloads/runtime.sh" restore
 ```
 
 脚本只允许替换已识别的驱动，且备份必须与 WhiskyWine 4.8.11 原驱动完全一致。还原后会逐字节比对，再清理备份、匹配的插帧模块、安装记录和独立脚本。出现 `Preserved unrecognized` 时，列出的文件会留在原处，原驱动不会加载它们。重新安装前请核实并移走这些文件。若当前驱动来源不明或备份损坏，脚本会拒绝覆盖。请先确认正在使用的运行时和构建版本。

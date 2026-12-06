@@ -116,7 +116,7 @@ codesign --verify "$out/game"
 cp "$root/scripts/bridgeplay/game.sh" "$out/"
 
 # A standalone, locally signed preview. It neither loads Wine nor modifies a runtime.
-xcrun clang -arch x86_64 -mmacosx-version-min=15.0 -O2 -fobjc-arc \
+xcrun clang -arch x86_64 -mmacosx-version-min=15.0 -O2 -fobjc-arc -iquote "$driver" \
     -framework Metal -framework AppKit -framework Foundation -framework QuartzCore \
     "$root/scripts/bridgeplay/metal-test.m" -o "$out/preview"
 codesign --force --sign - "$out/preview"

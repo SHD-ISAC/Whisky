@@ -4,7 +4,7 @@
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
 #import <QuartzCore/CABase.h>
-#include <dlfcn.h>
+#include "whisky_bridgeplay_module.h"
 #include <stdatomic.h>
 #include <stdio.h>
 #include <unistd.h>
@@ -112,7 +112,12 @@ int main(void)
         }
         fprintf(stderr, "Test surface: %s\n", window ? "window" : "offscreen");
         if (!runPass(window, device, pipeline, YES)) return 1;
-        void *module = dlopen("@executable_path/whisky-bridgeplay-0.7.74.dylib", RTLD_NOW | RTLD_LOCAL);
+        char path[PATH_MAX];
+        if (!whisky_bridgeplay_module_path(path)) {
+            fprintf(stderr, "Bridgeplay module failed verification. Download the matching package again.\n");
+            return 1;
+        }
+        void *module = dlopen(path, RTLD_NOW | RTLD_LOCAL);
         if (!module) { fprintf(stderr, "%s\n", dlerror()); return 1; }
         void (*start)(void) = (void (*)(void))dlsym(module, "whisky_bridgeplay_start");
         if (!start) return 1;
