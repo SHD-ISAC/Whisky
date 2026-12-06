@@ -59,12 +59,23 @@ jobs:
           test "$status" = 0
           grep -F 'Reference without FG:' "$RUNNER_TEMP/metal.log" >> "$GITHUB_STEP_SUMMARY"
           grep -E 'framegen stats: .*generated=[1-9]' "$RUNNER_TEMP/metal.log" >> "$GITHUB_STEP_SUMMARY"
-          if ! grep -Eq 'framegen stats: .*generated=[1-9].*presented=[1-9]' "$RUNNER_TEMP/metal.log"; then
-            echo 'Generated frames, but no confirmed display timestamps. Verify on hardware.' >> "$GITHUB_STEP_SUMMARY"
-          fi
+          echo 'Presentation counts combine original and generated frames. Verify interpolated output on hardware.' >> "$GITHUB_STEP_SUMMARY"
       - name: Test game selection, restoration and a running Windows launcher
         run: |
-          bash scripts/bridgeplay/test-wine.sh "$RUNNER_TEMP/Whisky-Bridgeplay" "$RUNNER_TEMP/Libraries.tar.gz"
+          out="$RUNNER_TEMP/Whisky-Bridgeplay"
+          bash scripts/bridgeplay/test-wine.sh "$out" "$RUNNER_TEMP/Libraries.tar.gz"
+          {
+            echo '### WhiskyWine 4.8.11 rollback'
+            echo
+            echo 'The installed helper restored the original driver byte for byte with the package deleted and the installed module damaged.'
+            echo 'The Windows child created a window with the changed module skipped and again after restoration.'
+            echo
+            echo 'Verified SHA-256 values for the original driver and the shipped files'
+            echo
+            printf '    %s  stock winemac.so\n' "$(cat "$out/stock-driver.sha256")"
+            sed 's/^/    /' "$out/SHA256SUMS"
+            (cd "$out" && shasum -a 256 runtime.sh) | sed 's/^/    /'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Package driver and corresponding sources
         run: |
           out="$RUNNER_TEMP/Whisky-Bridgeplay"
