@@ -1,0 +1,141 @@
+name: Whisky with Bridgeplay
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: &bridgeplay_paths
+      - '.github/workflows/Bridgeplay.yml'
+      - 'scripts/bridgeplay/**'
+      - 'WhiskyKit/Package.swift'
+      - 'WhiskyKit/Sources/BridgeplaySettings/**'
+      - 'WhiskyKit/Sources/WhiskyKit/WhiskyWine/**'
+      - 'WhiskyKit/Tests/WhiskyKitTests/BridgeplayFrameGenerationTests.swift'
+      - 'Whisky.xcodeproj/project.pbxproj'
+      - 'Whisky/Bridgeplay.xcstrings'
+      - 'Whisky/Views/Programs/ProgramView.swift'
+  push:
+    branches: [main]
+    paths: *bridgeplay_paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bridgeplay-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  driver:
+    name: Build and test the optional Wine graphics driver
+    runs-on: macos-26
+    timeout-minutes: 35
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: latest-stable
+      - name: Get the pinned Wine and Bridgeplay sources and the stock Whisky runtime
+        run: |
+          cd "$RUNNER_TEMP"
+          checkout() {
+            git init -q "$1"
+            git -C "$1" fetch -q --depth=1 "https://github.com/$2.git" "$3"
+            git -C "$1" checkout -q --detach FETCH_HEAD
+          }
+          checkout winecx dappermint/winecx 9f3f6447844add700bc0dde650e4f398fd5f69ab
+          checkout bridgeplay raymondchins/Bridgeplay b88a8edb2967fa67de16ae33aed2a3ec8dd0df1f
+          curl --retry 3 -fsSL -o Libraries.tar.gz \
+            https://github.com/frankea/Whisky/releases/download/v4.8.11/Libraries.tar.gz
+      - name: Set up build tools on the runner
+        run: |
+          brew install -q bison mingw-w64
+          echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"
+      - name: Build winemac and the 2x interpolation module
+        run: |
+          bash scripts/bridgeplay/build.sh "$RUNNER_TEMP/winecx" "$RUNNER_TEMP/bridgeplay" \
+            "$RUNNER_TEMP/Libraries.tar.gz" "$RUNNER_TEMP/Whisky-Bridgeplay"
+      - name: Exercise the shipping module on a synthetic Metal layer
+        timeout-minutes: 3
+        run: |
+          status=0
+          "$RUNNER_TEMP/Whisky-Bridgeplay/preview" > "$RUNNER_TEMP/metal.log" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/metal.log"
+          if [ "$status" = 77 ]; then
+            echo "::notice::Skipped interpolation test because this runner has no Metal device."
+            echo "Synthetic interpolation skipped. No Metal device." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          test "$status" = 0
+          grep -F 'Reference without FG:' "$RUNNER_TEMP/metal.log" >> "$GITHUB_STEP_SUMMARY"
+          grep -E 'framegen stats: .*generated=[1-9]' "$RUNNER_TEMP/metal.log" >> "$GITHUB_STEP_SUMMARY"
+          echo 'Presentation counts combine original and generated frames. Verify interpolated output on hardware.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Test game selection, restoration and a running Windows launcher
+        run: |
+          out="$RUNNER_TEMP/Whisky-Bridgeplay"
+          bash scripts/bridgeplay/test-wine.sh "$out" "$RUNNER_TEMP/Libraries.tar.gz"
+          {
+            echo '### WhiskyWine 4.8.11 rollback'
+            echo
+            echo 'The installed helper restored the original driver byte for byte with the package deleted and the installed module damaged.'
+            echo 'The Windows child created a window with the changed module skipped and again after restoration.'
+            echo
+            echo 'Verified SHA-256 values for the original driver and the shipped files'
+            echo
+            printf '    %s  stock winemac.so\n' "$(cat "$out/stock-driver.sha256")"
+            sed 's/^/    /' "$out/SHA256SUMS"
+            (cd "$out" && shasum -a 256 runtime.sh) | sed 's/^/    /'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Package driver and corresponding sources
+        run: |
+          out="$RUNNER_TEMP/Whisky-Bridgeplay"
+          mkdir -p "$out/src"
+          git archive HEAD scripts/bridgeplay WhiskyKit/Sources/BridgeplaySettings .github/workflows/Bridgeplay.yml LICENSE | tar -x -C "$out/src"
+          echo "https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA" > "$out/src/Whisky.txt"
+          ditto -c -k --keepParent "$out" "$RUNNER_TEMP/Whisky-Bridgeplay.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Whisky-Bridgeplay
+          archive: false
+          path: ${{ runner.temp }}/Whisky-Bridgeplay.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  app:
+    name: Build Whisky with per-game controls
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: latest-stable
+      - name: Build the optional test app with a local signature
+        run: |
+          xcodebuild -quiet -project Whisky.xcodeproj -scheme Whisky -configuration Release \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" -destination 'platform=macOS,arch=arm64' \
+            ARCHS=arm64 CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build
+      - name: Check app launch and package
+        run: |
+          app="$RUNNER_TEMP/DerivedData/Build/Products/Release/Whisky.app"
+          codesign --verify --deep --strict "$app"
+          test -f "$app/Contents/Resources/zh-Hans.lproj/Bridgeplay.strings"
+          "$app/Contents/MacOS/Whisky" &
+          pid=$!
+          sleep 6
+          kill -0 "$pid"
+          kill "$pid"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$RUNNER_TEMP/Whisky-Test-App.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Whisky-Test-App
+          archive: false
+          path: ${{ runner.temp }}/Whisky-Test-App.zip
+          if-no-files-found: error
+          retention-days: 30

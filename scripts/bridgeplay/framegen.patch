@@ -1,0 +1,190 @@
+diff --git a/overlay-shim/cursor.m b/overlay-shim/cursor.m
+index 7d1a2b4..3f1be79 100644
+--- a/overlay-shim/cursor.m
++++ b/overlay-shim/cursor.m
+@@ -197,7 +197,7 @@ static CGError ch_associate(boolean_t connected)
+ 	return err;
+ }
+ 
+-__attribute__((used, section("__DATA,__interpose"))) static const struct {
++static const struct {
+ 	const void *replacement;
+ 	const void *original;
+ } cursor_interposes[] = {
+diff --git a/overlay-shim/framegen.m b/overlay-shim/framegen.m
+index 57c2e56..9e991d1 100644
+--- a/overlay-shim/framegen.m
++++ b/overlay-shim/framegen.m
+@@ -2162,33 +2162,10 @@ static void fg_enqueue_job(struct fg_job job)
+ 
+ static void framegen_init(void)
+ {
+-	const char *value = getenv("NOTPROTON_FRAMEGEN");
+-	if (value == NULL || value[0] == '\0' || value[0] == '0' || strcasecmp(value, "off") == 0)
+-		return;
+-	// Benchmarks count only the frames the game rendered
+-	if (bench_wanted()) {
+-		shim_log("overlay_shim framegen: BRIDGEPLAY_FRAMEGEN=%s ignored while BRIDGEPLAY_BENCH is on\n", value);
+-		return;
+-	}
+-
+-	if (strcasecmp(value, "adaptive") == 0)
+-		framegen_multiplier = fg_mult_adaptive;
+-	else if (strcasecmp(value, "on") == 0 || atoi(value) == 1 || atoi(value) == 2)
+-		framegen_multiplier = fg_mult_2x;
+-	else if (atoi(value) >= 3)
+-		framegen_multiplier = fg_mult_3x;
+-	else {
+-		shim_log("overlay_shim framegen: BRIDGEPLAY_FRAMEGEN=%s not understood (0|1|2|3|adaptive), off\n",
+-		        value);
+-		return;
+-	}
+-	framegen_enabled = 1;
+-
+-	const char *engine = getenv("NOTPROTON_FRAMEGEN_ENGINE");
+-	if (engine != NULL && strcmp(engine, "own") == 0)
+-		framegen_engine_pref = 1;
+-	else if (engine != NULL && strcmp(engine, "metalfx") == 0)
+-		framegen_engine_pref = 2;
++    // The Whisky program setting selects the built-in optical-flow 2x path.
++    framegen_multiplier = fg_mult_2x;
++    framegen_enabled = 1;
++    framegen_engine_pref = 1;
+ 
+ 	const char *quality = getenv("NOTPROTON_FRAMEGEN_QUALITY");
+ 	framegen_quality = fg_quality_balanced;
+diff --git a/overlay-shim/overlay_shim.m b/overlay-shim/overlay_shim.m
+index 2d70805..45993a0 100644
+--- a/overlay-shim/overlay_shim.m
++++ b/overlay-shim/overlay_shim.m
+@@ -16,6 +16,7 @@
+ #import <mach-o/getsect.h>
+ #import <objc/message.h>
+ #import <os/lock.h>
++#import <os/log.h>
+ #import <objc/runtime.h>
+ #import <sys/mman.h>
+ #import <stdarg.h>
+@@ -26,10 +27,24 @@
+ #include <time.h>
+ #import <unistd.h>
+ 
++// Steam children may have detached stderr. Expose numeric frame counters in
++// the local macOS log stream without including game paths or launch arguments.
++static os_log_t whisky_fg_log;
++
+ __attribute__((format(printf, 1, 2)))
+ static void shim_log(const char *fmt, ...) {
+ 	va_list ap;
+ 	va_start(ap, fmt);
++	if (whisky_fg_log && os_log_type_enabled(whisky_fg_log, OS_LOG_TYPE_INFO) &&
++	    (!strncmp(fmt, "NP framegen stats:", 18) ||
++	     !strncmp(fmt, "overlay_shim framegen: enabled", 30))) {
++		char msg[1024];
++		va_list copy;
++		va_copy(copy, ap);
++		vsnprintf(msg, sizeof(msg), fmt, copy);
++		va_end(copy);
++		os_log_info(whisky_fg_log, "%{public}s", msg);
++	}
+ 	vfprintf(stderr, fmt, ap);
+ 	va_end(ap);
+ 	fflush(stderr);
+@@ -826,7 +841,7 @@ static NSArray<id<MTLDevice>> *shim_MTLCopyAllDevices(void)
+ 	return devices;
+ }
+ 
+-__attribute__((used, section("__DATA,__interpose"))) static const struct {
++static const struct {
+ 	const void *replacement;
+ 	const void *original;
+ } device_interposes[] = {
+@@ -1068,7 +1083,6 @@ static id (*next_layer_drawable)(id, SEL);
+ 
+ static id hook_next_drawable(id layer, SEL selector)
+ {
+-	framelimit_wait(layer);
+ 	id drawable = next_layer_drawable(layer, selector);
+ 
+ 	// The first call, and the first that returned a drawable when that one got none.
+@@ -1088,13 +1102,6 @@ static id hook_next_drawable(id layer, SEL selector)
+ 		ensure_drawable_hooks(drawable);
+ 		framegen_note_drawable(layer, drawable);
+ 	}
+-	if (drawable != nil) {
+-		if (bench_state == 1)
+-			bench_note_frame(layer);
+-		perfhud_note_frame(layer);
+-		scalefilter_note(layer);
+-		sidebar_note_layer(layer);
+-	}
+ 
+ 	return drawable;
+ }
+@@ -1140,53 +1147,18 @@ static void rebind_cursor_everywhere(void)
+ 	shim_log("overlay_shim rebind_cursor_everywhere: %u images\n", images);
+ }
+ 
+-// FEX specific stuff
+-__attribute__((visibility("default"))) void np_overlay_shim_install(void)
+-{
+-	displaymode_install();
+-	ensure_device_hooks(MTLCreateSystemDefaultDevice());
+-	rebind_cursor_everywhere();
+-	apply_overlay_interposes();
+-	kick_renderer_metal_hooks();
+-	report_renderer_chain();
+-}
+-
+-__attribute__((constructor)) static void overlay_shim_load(void)
++// Whisky calls this entry only for an opted-in game, before its first swapchain.
++__attribute__((visibility("default"))) void whisky_bridgeplay_start(void)
+ {
+-	quitkey_init();
+-
+-	Class layer = objc_getClass("CAMetalLayer");
+-	if (layer == Nil) {
+-		shim_log("overlay_shim_load: CAMetalLayer absent, nothing to correct\n");
+-		return;
+-	}
+-
+-	_dyld_register_func_for_add_image(image_added);
+-	int benching = bench_init();
+-	framegen_init();
+-
+-	int hooked = interpose(layer, "setPixelFormat:", (IMP)hook_set_pixel_format,
+-	                       (IMP *)&next_set_pixel_format);
+-	hooked += interpose(layer, "setColorspace:", (IMP)hook_set_colorspace,
+-	                    (IMP *)&next_set_colorspace);
+-	hooked += interpose(layer, "setDevice:", (IMP)hook_set_device, (IMP *)&next_set_device);
+-	const char *vsync = getenv("NOTPROTON_VSYNC");
+-	// A frame rate limit paces to the display, so it waits for the display as VSYNC does
+-	int limited = framelimit_init();
+-	limited |= framelimit_sustained_init();
+-	int quick = sidebar_init();
+-	force_vsync = vsync != NULL && strcmp(vsync, "1") == 0;
+-	// The quick settings can set a limit while the game runs, so the hook is in place then too
+-	if (force_vsync || limited || quick)
+-		hooked += interpose(layer, "setDisplaySyncEnabled:", (IMP)hook_set_display_sync,
+-		                    (IMP *)&next_set_display_sync);
+-	framegen_install_layer_hooks(layer);
+-	// The overlay times frames from nextDrawable, which otherwise waits for lsteamclient's
+-	// np_overlay_shim_install: a native game or one without the Steam API never calls it
+-	int filtered = scalefilter_init();
+-	if (perfhud_init() || limited || filtered || quick || benching)
+-		hook_layer_drawable(layer);
+-
+-	shim_log("overlay_shim_load: pid=%d exe=%s layer_hooks=%d overlay=%s\n", getpid(),
+-	        getprogname(), hooked, overlay_text_end != NULL ? "present" : "absent");
++    static dispatch_once_t once;
++    dispatch_once(&once, ^{
++        Class layer = objc_getClass("CAMetalLayer");
++        if (layer == Nil) return;
++        whisky_fg_log = os_log_create("com.franke.Whisky.Bridgeplay", "framegen");
++        framegen_init();
++        interpose(layer, "setDevice:", (IMP)hook_set_device, (IMP *)&next_set_device);
++        framegen_install_layer_hooks(layer);
++        hook_layer_drawable(layer);
++        ensure_device_hooks(MTLCreateSystemDefaultDevice());
++    });
+ }
