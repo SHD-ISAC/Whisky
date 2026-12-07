@@ -1,8 +1,22 @@
 name: Whisky with Bridgeplay
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: &bridgeplay_paths
+      - '.github/workflows/Bridgeplay.yml'
+      - 'scripts/bridgeplay/**'
+      - 'WhiskyKit/Package.swift'
+      - 'WhiskyKit/Sources/BridgeplaySettings/**'
+      - 'WhiskyKit/Sources/WhiskyKit/WhiskyWine/**'
+      - 'WhiskyKit/Tests/WhiskyKitTests/BridgeplayFrameGenerationTests.swift'
+      - 'Whisky.xcodeproj/project.pbxproj'
+      - 'Whisky/Bridgeplay.xcstrings'
+      - 'Whisky/Views/Programs/ProgramView.swift'
   push:
-    branches: [feat/bridgeplay-frame-generation]
+    branches: [main]
+    paths: *bridgeplay_paths
 
 permissions:
   contents: read
